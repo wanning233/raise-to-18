@@ -254,7 +254,7 @@ export function SetupScreen() {
                   type="number"
                   min={0}
                   max={5000000}
-                  step={1000}
+                  step={1}
                   value={initialCash}
                   onChange={(e) => handleCustom(setInitialCash, Number(e.target.value))}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-base font-extrabold tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
@@ -267,7 +267,7 @@ export function SetupScreen() {
                   type="number"
                   min={4000}
                   max={300000}
-                  step={500}
+                  step={1}
                   value={monthlyIncome}
                   onChange={(e) => handleCustom(setMonthlyIncome, Number(e.target.value))}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-base font-extrabold tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
@@ -280,7 +280,7 @@ export function SetupScreen() {
                   type="number"
                   min={1500}
                   max={200000}
-                  step={500}
+                  step={1}
                   value={monthlyHouseholdCost}
                   onChange={(e) => handleCustom(setMonthlyHouseholdCost, Number(e.target.value))}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-base font-extrabold tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"

@@ -153,7 +153,7 @@ export function StageGoalCard() {
           <input
             type="number"
             min={100}
-            step={100}
+            step={1}
             value={customDeposit}
             onChange={(e) => setCustomDeposit(e.target.value)}
             placeholder="输入想存的金额（≥ 100）"
