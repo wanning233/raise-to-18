@@ -5,7 +5,6 @@ import {
   getScaledRoutineChildCost,
   getStageForTurn,
   SIDE_MILESTONES,
-  STAGES,
   TOTAL_TURNS,
 } from '../data/stages';
 import { TASK_TEMPLATES } from '../data/tasks';
