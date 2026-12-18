@@ -14,7 +14,20 @@ export type FundId = 'yuebao' | 'short_bond' | 'hs300';
 
 export type MarketRegimeId = 'balanced' | 'equity_bull' | 'bond_bull' | 'correction';
 
-export type TaskCategory = 'earn' | 'save' | 'parenting';
+export type TaskCategory = 'earn' | 'save' | 'parenting' | 'wild';
+
+export type ChildTalentId = 'science' | 'art' | 'sport' | 'finance' | 'social';
+
+export interface GambleOutcome {
+  weight: number;
+  label: string;
+  cashDelta: number;
+  energyDelta?: number;
+  growthDelta?: number;
+  happinessDelta?: number;
+  permanentSalaryBoostRate?: number;
+  talentDelta?: Partial<Record<ChildTalentId, number>>;
+}
 
 export interface CityConfig {
   id: CityTierId;
@@ -157,6 +170,8 @@ export interface TaskTemplate {
   permanentSalaryBoostRate?: number; // e.g. 0.06 permanently increases salary
   growthDelta: number;
   happinessDelta: number;
+  talentDelta?: Partial<Record<ChildTalentId, number>>;
+  gambleOutcomes?: GambleOutcome[];
   repeatableAcrossGame: boolean;
   badgeText?: string;
 }
@@ -172,7 +187,10 @@ export interface ActiveTask {
   permanentSalaryBoostRate: number;
   growthDelta: number;
   happinessDelta: number;
+  talentDelta?: Partial<Record<ChildTalentId, number>>;
+  gambleOutcomes?: GambleOutcome[];
   completed: boolean;
+  outcomeText?: string;
   badgeText?: string;
 }
 
@@ -187,6 +205,7 @@ export interface EventChoice {
   growthDelta: number;
   happinessDelta: number;
   permanentSalaryBoostRate?: number;
+  talentDelta?: Partial<Record<ChildTalentId, number>>;
   resultNote: string;
 }
 
@@ -195,7 +214,7 @@ export interface LifeEventDefinition {
   title: string;
   description: string;
   stages: StageId[]; // empty means any stage
-  tag: '育儿' | '健康' | '教育' | '职场' | '家庭';
+  tag: '育儿' | '健康' | '教育' | '职场' | '家庭' | '奇遇';
   choices: EventChoice[];
 }
 
@@ -207,7 +226,20 @@ export interface ResolvedEventChoice {
   growthDelta: number;
   happinessDelta: number;
   permanentSalaryBoostRate: number;
+  talentDelta?: Partial<Record<ChildTalentId, number>>;
   resultNote: string;
+}
+
+export interface ExplorationOutcome {
+  id: string;
+  emoji: string;
+  title: string;
+  story: string;
+  cashDelta: number;
+  energyDelta: number;
+  growthDelta: number;
+  happinessDelta: number;
+  talentDelta?: Partial<Record<ChildTalentId, number>>;
 }
 
 export interface PendingEvent {
@@ -316,6 +348,9 @@ export interface GameState {
   energy: number;
   growth: number; // 0..100
   happiness: number; // 0..100
+  talents: Record<ChildTalentId, number>; // 0..100 per open-world talent track
+  freeRerollsLeft: number;
+  explorationsThisTurn: number;
   salaryMultiplier: number; // starts at 1.0, grows over turns & tasks
   currentTurnExpenseDiscount: number; // capped at 0.35
   consecutiveInsolventTurns: number;

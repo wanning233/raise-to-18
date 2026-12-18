@@ -8,8 +8,10 @@ import {
   createGameState,
   depositToStageAction,
   executeTaskAction,
+  exploreWorldAction,
   pickTurnEvent,
   repayDebtAction,
+  rerollTasksAction,
   resolveTurnAction,
   setFundAipAction,
 } from '../src/engine/turnEngine';
@@ -48,7 +50,52 @@ describe('turnEngine', () => {
     expect(state.cash).toBe(250000);
     expect(state.config.monthlyIncome).toBe(35000);
     expect(state.energy).toBe(64);
-    expect(state.activeTasks.length).toBe(4);
+    expect(state.activeTasks.length).toBe(5);
+    expect(state.activeTasks.some((t) => t.category === 'wild')).toBe(true);
+  });
+
+  it('supports free reroll, paid reroll, open-world exploration, and wild gamble cards', () => {
+    const rng = createSeededRng(77);
+    const config = buildPresetGameConfig('new_tier1', 'dual_income', '小满');
+    let state = createGameState(config, rng);
+
+    // 1. Free reroll should not cost energy
+    const energyBefore = state.energy;
+    const rr1 = rerollTasksAction(state, rng);
+    expect(rr1.ok).toBe(true);
+    state = rr1.state;
+    expect(state.energy).toBe(energyBefore);
+    expect(state.freeRerollsLeft).toBe(0);
+
+    // 2. Second reroll costs 4 energy
+    const rr2 = rerollTasksAction(state, rng);
+    expect(rr2.ok).toBe(true);
+    state = rr2.state;
+    expect(state.energy).toBe(energyBefore - 4);
+
+    // 3. Open-world exploration works up to 2 times per turn
+    const exp1 = exploreWorldAction(state, rng);
+    expect(exp1.ok).toBe(true);
+    expect(exp1.exploration).toBeDefined();
+    state = exp1.state;
+    const exp2 = exploreWorldAction(state, rng);
+    expect(exp2.ok).toBe(true);
+    state = exp2.state;
+    const exp3 = exploreWorldAction(state, rng);
+    expect(exp3.ok).toBe(false);
+
+    // 4. Executing a wild gamble card produces outcomeText and marks it completed
+    const wildCard = state.activeTasks.find((t) => t.category === 'wild');
+    expect(wildCard).toBeDefined();
+    if (wildCard) {
+      const execWild = executeTaskAction(state, wildCard.templateId, rng);
+      expect(execWild.ok).toBe(true);
+      const updatedWild = execWild.state.activeTasks.find(
+        (t) => t.templateId === wildCard.templateId,
+      );
+      expect(updatedWild?.completed).toBe(true);
+      expect(updatedWild?.outcomeText).toBeTruthy();
+    }
   });
 
   it('executes tasks once per turn and rejects insufficient energy or duplicate runs', () => {

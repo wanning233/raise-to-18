@@ -1,15 +1,31 @@
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Compass, RefreshCw } from 'lucide-react';
 import { getScaledRoutineChildCost, getStageForTurn } from '../data/stages';
-import { computeHalfYearHouseholdCost, computeHalfYearSalary } from '../engine/turnEngine';
+import {
+  computeHalfYearHouseholdCost,
+  computeHalfYearSalary,
+  EXPLORE_ENERGY_COST,
+  MAX_EXPLORATIONS_PER_TURN,
+} from '../engine/turnEngine';
 import { useGameStore } from '../store/useGameStore';
 import type { ActiveTask } from '../types/game';
 import { formatCNY, formatSignedCNY } from '../utils/format';
 
 function getCardStyle(task: ActiveTask) {
+  if (task.category === 'wild') {
+    return {
+      emoji: '🎲',
+      tag: '随机奇遇卡',
+      cardBg: 'bg-gradient-to-br from-fuchsia-50/70 via-white to-amber-50/50',
+      border: 'border-fuchsia-300 hover:border-fuchsia-500',
+      badge: 'bg-fuchsia-100 text-fuchsia-800',
+      btn: 'bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:brightness-105 text-white',
+    };
+  }
   if (task.category === 'earn') {
     return {
       emoji: '💼',
       tag: '赚钱卡',
+      cardBg: 'bg-white',
       border: 'border-amber-200 hover:border-amber-400',
       badge: 'bg-amber-100 text-amber-800',
       btn: 'bg-amber-500 hover:bg-amber-600 text-white',
@@ -19,6 +35,7 @@ function getCardStyle(task: ActiveTask) {
     return {
       emoji: '✂️',
       tag: '省钱卡',
+      cardBg: 'bg-white',
       border: 'border-emerald-200 hover:border-emerald-400',
       badge: 'bg-emerald-100 text-emerald-800',
       btn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
@@ -28,6 +45,7 @@ function getCardStyle(task: ActiveTask) {
     return {
       emoji: '🛋️',
       tag: '回血卡',
+      cardBg: 'bg-white',
       border: 'border-violet-200 hover:border-violet-400',
       badge: 'bg-violet-100 text-violet-800',
       btn: 'bg-violet-600 hover:bg-violet-700 text-white',
@@ -36,6 +54,7 @@ function getCardStyle(task: ActiveTask) {
   return {
     emoji: '🎈',
     tag: '带娃卡',
+    cardBg: 'bg-white',
     border: 'border-sky-200 hover:border-sky-400',
     badge: 'bg-sky-100 text-sky-800',
     btn: 'bg-sky-600 hover:bg-sky-700 text-white',
@@ -43,7 +62,7 @@ function getCardStyle(task: ActiveTask) {
 }
 
 export function TaskBoard() {
-  const { state, executeTask, repayDebt } = useGameStore();
+  const { state, executeTask, repayDebt, rerollTasks, exploreWorld } = useGameStore();
   if (!state) return null;
 
   const currentStage = getStageForTurn(state.turn);
@@ -54,6 +73,12 @@ export function TaskBoard() {
     (rawHousehold + rawChild) * (1 - state.currentTurnExpenseDiscount),
   );
   const projectedNet = nextSalary - discountedBill;
+
+  const remainingExplores = Math.max(0, MAX_EXPLORATIONS_PER_TURN - state.explorationsThisTurn);
+  const canExplore =
+    state.status === 'playing' && remainingExplores > 0 && state.energy >= EXPLORE_ENERGY_COST;
+  const isFreeReroll = state.freeRerollsLeft > 0;
+  const canReroll = state.status === 'playing' && (isFreeReroll || state.energy >= 4);
 
   return (
     <section className="space-y-4">
@@ -77,22 +102,47 @@ export function TaskBoard() {
         </div>
       )}
 
-      {/* 4 Curated Action Cards */}
+      {/* Open-World Action Header + 5 Cards */}
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-          <h2 className="text-sm font-black text-slate-900">
-            🃏 本半年行动卡（选几张想做的，点完就进入下一半年）
-          </h2>
-          <span className="text-xs font-semibold text-slate-500">
-            结算预计工资减花销：
-            <strong
-              className={`ml-1 tabular-nums ${
-                projectedNet >= 0 ? 'text-emerald-600' : 'text-rose-600'
-              }`}
+          <div>
+            <h2 className="text-sm font-black text-slate-900">
+              🃏 本半年行动卡（含 1 张随机奇遇盲盒卡！）
+            </h2>
+            <p className="text-[11px] font-semibold text-slate-500">
+              结算预计工资减日常花销：
+              <strong
+                className={`ml-1 tabular-nums ${
+                  projectedNet >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                }`}
+              >
+                {formatSignedCNY(projectedNet)}
+              </strong>
+            </p>
+          </div>
+
+          {/* Open-World Freedom Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={!canExplore}
+              onClick={exploreWorld}
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-extrabold text-teal-800 transition hover:bg-teal-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {formatSignedCNY(projectedNet)}
-            </strong>
-          </span>
+              <Compass className="h-3.5 w-3.5" />
+              出门逛逛（-{EXPLORE_ENERGY_COST}体力 · 剩{remainingExplores}次）
+            </button>
+
+            <button
+              type="button"
+              disabled={!canReroll}
+              onClick={rerollTasks}
+              className="inline-flex items-center gap-1 rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              换一批卡（{isFreeReroll ? '免费' : '-4体力'}）
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -101,22 +151,34 @@ export function TaskBoard() {
             const lackEnergy = task.energyCost > 0 && state.energy < task.energyCost;
             const lackCash = task.cashDelta < 0 && state.cash < Math.abs(task.cashDelta);
             const disabled = task.completed || lackEnergy || lackCash || state.status !== 'playing';
+            const isWild = task.category === 'wild';
 
             return (
               <div
                 key={task.templateId}
-                className={`flex flex-col justify-between rounded-2xl border-2 bg-white p-4 shadow-2xs transition ${
-                  task.completed ? 'border-emerald-200 bg-emerald-50/40 opacity-80' : style.border
+                className={`flex flex-col justify-between rounded-2xl border-2 p-4 shadow-2xs transition ${
+                  isWild ? 'sm:col-span-2' : ''
+                } ${
+                  task.completed
+                    ? 'border-emerald-200 bg-emerald-50/40 opacity-90'
+                    : `${style.cardBg} ${style.border}`
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${style.badge}`}
-                    >
-                      <span>{style.emoji}</span>
-                      {style.tag}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${style.badge}`}
+                      >
+                        <span>{style.emoji}</span>
+                        {style.tag}
+                      </span>
+                      {task.badgeText && (
+                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-600 shadow-2xs">
+                          {task.badgeText}
+                        </span>
+                      )}
+                    </div>
                     {task.completed && (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                         <CheckCircle2 className="h-4 w-4" />
@@ -126,7 +188,13 @@ export function TaskBoard() {
                   </div>
 
                   <h3 className="mt-2.5 text-sm font-extrabold text-slate-900">{task.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">{task.description}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{task.description}</p>
+
+                  {task.outcomeText && (
+                    <div className="mt-2.5 rounded-xl border border-fuchsia-200 bg-white/90 px-3 py-2 text-xs font-bold text-fuchsia-900">
+                      开盒结果：{task.outcomeText}
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-3.5 space-y-3 border-t border-slate-100 pt-3">
@@ -141,7 +209,11 @@ export function TaskBoard() {
                           : 'bg-emerald-100 text-emerald-700'
                       }`}
                     >
-                      ⚡ {task.energyCost > 0 ? `-${task.energyCost}` : `+${Math.abs(task.energyCost)}`} 体力
+                      ⚡{' '}
+                      {task.energyCost > 0
+                        ? `-${task.energyCost}`
+                        : `+${Math.abs(task.energyCost)}`}{' '}
+                      体力
                     </span>
 
                     {task.cashDelta !== 0 && (
@@ -155,6 +227,12 @@ export function TaskBoard() {
                         }`}
                       >
                         🪙 {formatSignedCNY(task.cashDelta)}
+                      </span>
+                    )}
+
+                    {task.gambleOutcomes && task.gambleOutcomes.length > 0 && (
+                      <span className="rounded-lg bg-fuchsia-100 px-2 py-0.5 text-fuchsia-800">
+                        🎁 随机触发惊喜收益 / 隐藏天赋
                       </span>
                     )}
 
@@ -202,7 +280,9 @@ export function TaskBoard() {
                         ? '体力不够啦'
                         : lackCash
                           ? '手里现金不够'
-                          : '就做这个！'}
+                          : isWild
+                            ? '🎲 试试手气 / 开启奇遇！'
+                            : '就做这个！'}
                   </button>
                 </div>
               </div>

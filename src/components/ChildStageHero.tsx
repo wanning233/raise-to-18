@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CITIES } from '../data/cities';
 import { getStageForTurn, TOTAL_TURNS } from '../data/stages';
+import { TALENT_LIST, TALENT_MASTER_THRESHOLD, TALENT_UNLOCK_THRESHOLD } from '../data/talents';
 import { useGameStore } from '../store/useGameStore';
 import type { StageId } from '../types/game';
 import { formatCNY, formatTurnAge } from '../utils/format';
@@ -232,6 +233,34 @@ export function ChildStageHero() {
           </div>
         </div>
       </div>
+
+      {/* Awakened Open-World Child Talents */}
+      {(() => {
+        const activeTalents = TALENT_LIST.filter((t) => (state.talents[t.id] ?? 0) >= 8).sort(
+          (a, b) => (state.talents[b.id] ?? 0) - (state.talents[a.id] ?? 0),
+        );
+        if (activeTalents.length === 0) return null;
+        return (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500">✨ 已萌芽天赋：</span>
+            {activeTalents.map((t) => {
+              const score = state.talents[t.id] ?? 0;
+              const isMaster = score >= TALENT_MASTER_THRESHOLD;
+              const isUnlocked = score >= TALENT_UNLOCK_THRESHOLD;
+              return (
+                <span
+                  key={t.id}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold shadow-2xs ${t.colorClass}`}
+                >
+                  <span>{t.emoji}</span>
+                  <span>{isMaster ? `${t.masterTitle} 👑` : isUnlocked ? t.name : `${t.name}萌芽`}</span>
+                  <span className="opacity-75 tabular-nums">{score}</span>
+                </span>
+              );
+            })}
+          </div>
+        );
+      })()}
     </section>
   );
 }

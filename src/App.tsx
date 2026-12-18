@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, HelpCircle, X } from 'lucide-react';
 import { ChildStageHero } from './components/ChildStageHero';
 import { EndingScreen } from './components/EndingScreen';
 import { EventModal } from './components/EventModal';
+import { ExplorationModal } from './components/ExplorationModal';
 import { FundMarketPanel } from './components/FundMarketPanel';
 import { ReportsView } from './components/ReportsView';
 import { SetupScreen } from './components/SetupScreen';
@@ -102,6 +103,7 @@ function GameShell() {
       )}
 
       <FundMarketPanel open={fundsOpen} onClose={() => setFundsOpen(false)} />
+      <ExplorationModal />
       <EventModal />
       <TurnSummaryModal />
       {toast && <ToastBanner toast={toast} onDismiss={dismissToast} />}

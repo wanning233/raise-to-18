@@ -1,10 +1,21 @@
 import { CITIES } from '../data/cities';
+import { createInitialTalents } from '../data/talents';
 import type { GameState, SaveSlotMeta } from '../types/game';
 import { formatTurnAge } from '../utils/format';
 import { computeNetWorth, SAVE_SCHEMA_VERSION } from './turnEngine';
 
 const INDEX_KEY = 'raise_to_18_saves_index_v1';
 const SAVE_PREFIX = 'raise_to_18_save_';
+
+function normalizeLoadedState(state: GameState): GameState {
+  return {
+    ...state,
+    talents: { ...createInitialTalents(), ...(state.talents ?? {}) },
+    freeRerollsLeft: typeof state.freeRerollsLeft === 'number' ? state.freeRerollsLeft : 1,
+    explorationsThisTurn:
+      typeof state.explorationsThisTurn === 'number' ? state.explorationsThisTurn : 0,
+  };
+}
 
 function isValidGameState(candidate: unknown): candidate is GameState {
   if (!candidate || typeof candidate !== 'object') return false;
@@ -59,7 +70,7 @@ export function loadGameState(saveId: string): GameState | null {
     const raw = localStorage.getItem(`${SAVE_PREFIX}${saveId}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return isValidGameState(parsed) ? parsed : null;
+    return isValidGameState(parsed) ? normalizeLoadedState(parsed) : null;
   } catch {
     return null;
   }
@@ -89,11 +100,11 @@ export function importGameStateJson(rawJson: string): {
     if (!isValidGameState(parsed)) {
       return { ok: false, error: '存档文件格式不匹配或版本不兼容，请检查后重试。' };
     }
-    const imported: GameState = {
+    const imported: GameState = normalizeLoadedState({
       ...parsed,
       saveId: `import_${Date.now()}`,
       updatedAt: Date.now(),
-    };
+    });
     saveGameState(imported);
     return { ok: true, state: imported };
   } catch {

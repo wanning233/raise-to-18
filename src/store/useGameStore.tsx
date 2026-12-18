@@ -12,13 +12,16 @@ import {
   createGameState,
   depositToStageAction,
   executeTaskAction,
+  exploreWorldAction,
   pickTurnEvent,
   repayDebtAction,
+  rerollTasksAction,
   resolveTurnAction,
   sellFundAction,
   setFundAipAction,
 } from '../engine/turnEngine';
 import type {
+  ExplorationOutcome,
   FundId,
   GameConfig,
   GameState,
@@ -38,6 +41,7 @@ interface GameContextValue {
   saves: SaveSlotMeta[];
   pendingEvent: PendingEvent | null;
   summaryModal: TurnSummary | null;
+  explorationModal: ExplorationOutcome | null;
   toast: ToastState | null;
   startNewGame: (config: GameConfig) => void;
   loadSave: (saveId: string) => void;
@@ -46,6 +50,9 @@ interface GameContextValue {
   exportCurrentSave: () => string | null;
   importSaveFromJson: (raw: string) => boolean;
   executeTask: (templateId: string) => void;
+  rerollTasks: () => void;
+  exploreWorld: () => void;
+  closeExplorationModal: () => void;
   depositToStage: (amount: number) => void;
   repayDebt: (amount: number) => void;
   buyFund: (fundId: FundId, amount: number) => void;
@@ -64,6 +71,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [saves, setSaves] = useState<SaveSlotMeta[]>(() => listSaveSlots());
   const [pendingEvent, setPendingEvent] = useState<PendingEvent | null>(null);
   const [summaryModal, setSummaryModal] = useState<TurnSummary | null>(null);
+  const [explorationModal, setExplorationModal] = useState<ExplorationOutcome | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const showToast = useCallback((type: ToastState['type'], text: string) => {
@@ -159,6 +167,32 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     },
     [state, commitState, showToast],
   );
+
+  const rerollTasks = useCallback(() => {
+    if (!state) return;
+    const res = rerollTasksAction(state);
+    if (!res.ok) {
+      showToast('error', res.error ?? '刷新行动卡失败');
+      return;
+    }
+    commitState(res.state);
+    if (res.message) showToast('info', res.message);
+  }, [state, commitState, showToast]);
+
+  const exploreWorld = useCallback(() => {
+    if (!state) return;
+    const res = exploreWorldAction(state);
+    if (!res.ok) {
+      showToast('error', res.error ?? '出门探索失败');
+      return;
+    }
+    commitState(res.state);
+    if (res.exploration) {
+      setExplorationModal(res.exploration);
+    }
+  }, [state, commitState, showToast]);
+
+  const closeExplorationModal = useCallback(() => setExplorationModal(null), []);
 
   const depositToStage = useCallback(
     (amount: number) => {
@@ -263,6 +297,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         saves,
         pendingEvent,
         summaryModal,
+        explorationModal,
         toast,
         startNewGame,
         loadSave,
@@ -271,6 +306,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         exportCurrentSave,
         importSaveFromJson,
         executeTask,
+        rerollTasks,
+        exploreWorld,
+        closeExplorationModal,
         depositToStage,
         repayDebt,
         buyFund,

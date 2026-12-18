@@ -1,6 +1,7 @@
 import { AlertOctagon, Award, CheckCircle2, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { CITIES } from '../data/cities';
 import { getStageForTurn, STAGES } from '../data/stages';
+import { TALENT_LIST, TALENT_MASTER_THRESHOLD } from '../data/talents';
 import { useGameStore } from '../store/useGameStore';
 import { formatCNY, formatSignedCNY } from '../utils/format';
 import { CuteChildAvatar } from './CuteChildAvatar';
@@ -132,6 +133,26 @@ export function EndingScreen({ onInspectReports }: { onInspectReports: () => voi
                   {formatCNY(state.expenses.debtInterestPaid)}
                 </span>
               </div>
+              {TALENT_LIST.some((t) => (state.talents[t.id] ?? 0) >= 10) && (
+                <div className="border-t border-slate-100 pt-2">
+                  <div className="mb-1.5 text-[11px] font-semibold text-slate-500">
+                    觉醒成长天赋：
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TALENT_LIST.filter((t) => (state.talents[t.id] ?? 0) >= 10).map((t) => {
+                      const score = state.talents[t.id] ?? 0;
+                      return (
+                        <span
+                          key={t.id}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${t.colorClass}`}
+                        >
+                          {t.emoji} {score >= TALENT_MASTER_THRESHOLD ? t.masterTitle : t.name} ({score})
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
