@@ -10,3 +10,50 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+@keyframes child-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes child-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes heart-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.95);
+  }
+}
+
+.animate-child-float {
+  animation: child-float 3.2s ease-in-out infinite;
+}
+
+.animate-child-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: child-blink 4.2s ease-in-out infinite;
+}
+
+.animate-heart-pop {
+  animation: heart-pop 0.9s ease-out forwards;
+}

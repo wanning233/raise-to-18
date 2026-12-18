@@ -1,8 +1,9 @@
 import { AlertOctagon, Award, CheckCircle2, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { CITIES } from '../data/cities';
-import { STAGES } from '../data/stages';
+import { getStageForTurn, STAGES } from '../data/stages';
 import { useGameStore } from '../store/useGameStore';
 import { formatCNY, formatSignedCNY } from '../utils/format';
+import { CuteChildAvatar } from './CuteChildAvatar';
 
 export function EndingScreen({ onInspectReports }: { onInspectReports: () => void }) {
   const { state, returnToSetup } = useGameStore();
@@ -15,28 +16,36 @@ export function EndingScreen({ onInspectReports }: { onInspectReports: () => voi
     <div className="mx-auto max-w-4xl px-4 py-8">
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
         <div className="flex flex-col items-start justify-between gap-4 border-b border-slate-100 pb-6 sm:flex-row sm:items-center">
-          <div>
-            <div
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                isBankrupt ? 'bg-rose-100 text-rose-700' : 'bg-indigo-100 text-indigo-700'
-              }`}
-            >
-              {isBankrupt ? (
-                <>
-                  <AlertOctagon className="h-3.5 w-3.5" />
-                  财务崩盘复盘
-                </>
-              ) : (
-                <>
-                  <Award className="h-3.5 w-3.5" />
-                  18 岁成年礼 · 最终结算
-                </>
-              )}
+          <div className="flex items-center gap-4">
+            <CuteChildAvatar
+              stage={isBankrupt ? getStageForTurn(state.turn).id : 'graduate'}
+              mood={isBankrupt ? 'sad' : 'happy'}
+              size={96}
+              className="shrink-0 drop-shadow-sm"
+            />
+            <div>
+              <div
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                  isBankrupt ? 'bg-rose-100 text-rose-700' : 'bg-indigo-100 text-indigo-700'
+                }`}
+              >
+                {isBankrupt ? (
+                  <>
+                    <AlertOctagon className="h-3.5 w-3.5" />
+                    财务崩盘复盘
+                  </>
+                ) : (
+                  <>
+                    <Award className="h-3.5 w-3.5" />
+                    18 岁成年礼 · 最终结算
+                  </>
+                )}
+              </div>
+              <h1 className="mt-2.5 text-2xl font-extrabold text-slate-900 md:text-3xl">
+                {ending.title}
+              </h1>
+              <p className="mt-1 text-sm font-medium text-slate-600">{ending.subtitle}</p>
             </div>
-            <h1 className="mt-3 text-2xl font-extrabold text-slate-900 md:text-3xl">
-              {ending.title}
-            </h1>
-            <p className="mt-1 text-sm font-medium text-slate-600">{ending.subtitle}</p>
           </div>
 
           <div

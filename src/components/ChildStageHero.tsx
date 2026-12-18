@@ -1,72 +1,77 @@
+import { useState } from 'react';
 import { CITIES } from '../data/cities';
 import { getStageForTurn, TOTAL_TURNS } from '../data/stages';
 import { useGameStore } from '../store/useGameStore';
 import type { StageId } from '../types/game';
 import { formatCNY, formatTurnAge } from '../utils/format';
+import { type ChildMood, CuteChildAvatar } from './CuteChildAvatar';
 
 const STAGE_VISUALS: Record<
   StageId,
   {
-    emoji: string;
     bgClass: string;
     badgeClass: string;
     happyQuote: string;
     normalQuote: string;
     tiredQuote: string;
+    patQuote: string;
   }
 > = {
   pregnancy: {
-    emoji: '🤰',
     bgClass: 'from-rose-50 via-amber-50/70 to-orange-50/50 border-rose-200/70',
     badgeClass: 'bg-rose-100 text-rose-700',
     happyQuote: '咚咚咚～我在肚子里轻轻踢了你一下！期待和爸爸妈妈见面！',
     normalQuote: '爸爸妈妈记得按时产检，帮我攒好待产包和月嫂钱呀～',
     tiredQuote: '别太熬夜啦，妈妈休息好我才能长得更结实！',
+    patQuote: '隔着肚皮感受到摸摸啦！咕噜咕噜好暖和～',
   },
   infant: {
-    emoji: '👶',
     bgClass: 'from-amber-50 via-yellow-50/70 to-emerald-50/40 border-amber-200/70',
     badgeClass: 'bg-amber-100 text-amber-800',
     happyQuote: '咿呀呀～今天学会翻身啦！喝完奶要抱抱举高高！',
     normalQuote: '奶粉和纸尿裤消耗得好快呀，辛苦爸爸妈妈啦！',
     tiredQuote: '呜呜有点想爸爸妈妈陪我玩，不要一直加班嘛…',
+    patQuote: '咯咯咯～最喜欢爸爸妈妈摸摸头和举高高啦！',
   },
   kindergarten: {
-    emoji: '🧒',
     bgClass: 'from-sky-50 via-cyan-50/70 to-emerald-50/50 border-sky-200/70',
     badgeClass: 'bg-sky-100 text-sky-700',
     happyQuote: '今天在幼儿园得了小红花！周末能去公园吹泡泡吗？',
     normalQuote: '老师说我画画有进步！每天背小书包上学好开心～',
     tiredQuote: '最近好久没一起讲绘本故事了，晚上陪陪我好不好？',
+    patQuote: '嘿嘿！戴上我的小黄帽，今天也要元气满满！',
   },
   primary: {
-    emoji: '🎒',
     bgClass: 'from-indigo-50 via-sky-50/70 to-violet-50/50 border-indigo-200/70',
     badgeClass: 'bg-indigo-100 text-indigo-700',
     happyQuote: '戴上红领巾啦！这学期想学游泳，还想和你们一起去科技馆！',
     normalQuote: '作业写完咯～听说小学这 6 年很长，我们一起加油存钱！',
     tiredQuote: '感觉家里最近气氛好紧张，大家都要注意休息呀。',
+    patQuote: '我已经是小学生啦！摸摸头会长得更高哦～',
   },
   middle: {
-    emoji: '🏀',
     bgClass: 'from-violet-50 via-indigo-50/60 to-sky-50/50 border-violet-200/70',
     badgeClass: 'bg-violet-100 text-violet-700',
     happyQuote: '个子一下子蹿高了！期中考试进步了十名，谢谢你们一直支持我！',
     normalQuote: '初中功课变难了，不过我有信心稳住节奏，冲刺中考！',
     tiredQuote: '压力有点大…周末别光聊成绩，一起吃顿好吃的放松下吧。',
+    patQuote: '哎呀发型都摸乱啦…不过谢谢爸妈一直给我打气！',
   },
   high_college: {
-    emoji: '🎓',
     bgClass: 'from-emerald-50 via-teal-50/60 to-indigo-50/50 border-emerald-200/70',
     badgeClass: 'bg-emerald-100 text-emerald-700',
     happyQuote: '离 18 岁和理想大学越来越近了！谢谢你们这十几年来的托举！',
     normalQuote: '高中最后冲刺阶段！攒够大学启动金，我就能安心迈向新世界啦！',
     tiredQuote: '这几年你们太辛苦了，等我上大学一定自己勤工俭学分担！',
+    patQuote: '马上就满 18 岁啦，我会带着你们的爱勇敢去闯！',
   },
 };
 
 export function ChildStageHero() {
   const { state } = useGameStore();
+  const [patKey, setPatKey] = useState(0);
+  const [patted, setPatted] = useState(false);
+
   if (!state) return null;
 
   const stage = getStageForTurn(state.turn);
@@ -74,25 +79,60 @@ export function ChildStageHero() {
   const progressPct = Math.min(100, Math.round(((state.turn - 1) / TOTAL_TURNS) * 100));
   const isLowEnergy = state.energy < 20;
 
-  const quote =
-    isLowEnergy || state.happiness < 45
+  const mood: ChildMood = patted
+    ? 'happy'
+    : isLowEnergy || state.happiness < 45
+      ? 'sad'
+      : state.happiness >= 72
+        ? 'happy'
+        : 'normal';
+
+  const quote = patted
+    ? visual.patQuote
+    : mood === 'sad'
       ? visual.tiredQuote
-      : state.happiness >= 70
+      : mood === 'happy'
         ? visual.happyQuote
         : visual.normalQuote;
+
+  const handlePat = () => {
+    setPatKey((k) => k + 1);
+    setPatted(true);
+    window.setTimeout(() => setPatted(false), 1800);
+  };
 
   return (
     <section
       className={`rounded-3xl border-2 bg-gradient-to-br p-5 shadow-xs transition-colors ${visual.bgClass}`}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* Kid Avatar + Speech Bubble */}
+        {/* Interactive Cute Growing Child Avatar + Speech Bubble */}
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-white bg-white/90 text-4xl shadow-sm">
-            <span role="img" aria-label={stage.name}>
-              {visual.emoji}
+          <button
+            type="button"
+            onClick={handlePat}
+            title="点一点摸摸头互动～"
+            className="group relative shrink-0 rounded-full transition-transform hover:scale-105 active:scale-95 focus:outline-none"
+          >
+            <CuteChildAvatar
+              stage={state.turn > TOTAL_TURNS ? 'graduate' : stage.id}
+              mood={mood}
+              size={98}
+              className="drop-shadow-sm"
+            />
+            {patKey > 0 && patted && (
+              <span
+                key={patKey}
+                className="animate-heart-pop pointer-events-none absolute -top-2 right-1 text-xl"
+              >
+                💖
+              </span>
+            )}
+            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-slate-500 shadow-2xs transition group-hover:text-indigo-600">
+              点我摸摸头
             </span>
-          </div>
+          </button>
+
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-black text-slate-900">
@@ -114,7 +154,7 @@ export function ChildStageHero() {
         </div>
 
         {/* Turn Progress Pill */}
-        <div className="shrink-0 rounded-2xl bg-white/80 px-3.5 py-2.5 text-right sm:min-w-[140px]">
+        <div className="shrink-0 rounded-2xl bg-white/80 px-3.5 py-2.5 text-right sm:min-w-[144px]">
           <div className="text-[11px] font-bold text-slate-500">18 岁成长进度</div>
           <div className="mt-0.5 text-sm font-black tabular-nums text-indigo-700">
             {Math.min(state.turn, TOTAL_TURNS)} / {TOTAL_TURNS} 半年

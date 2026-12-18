@@ -10,6 +10,17 @@ import { calculateBaselineTotalChildCost } from '../data/stages';
 import { useGameStore } from '../store/useGameStore';
 import type { CityTierId, FamilyPresetId, GameConfig } from '../types/game';
 import { formatCNY } from '../utils/format';
+import { CuteChildAvatar, type AvatarStage } from './CuteChildAvatar';
+
+const GROWTH_PREVIEW: Array<{ stage: AvatarStage; label: string }> = [
+  { stage: 'pregnancy', label: '孕期' },
+  { stage: 'infant', label: '0~3岁' },
+  { stage: 'kindergarten', label: '3~6岁' },
+  { stage: 'primary', label: '小学' },
+  { stage: 'middle', label: '初中' },
+  { stage: 'high_college', label: '高中' },
+  { stage: 'graduate', label: '18岁' },
+];
 
 export function SetupScreen() {
   const { saves, startNewGame, loadSave, removeSave, importSaveFromJson } = useGameStore();
@@ -102,18 +113,20 @@ export function SetupScreen() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-amber-50/70 via-white to-indigo-50/50 px-4 py-8">
       <div className="mx-auto max-w-3xl space-y-6">
-        {/* Playful Hero Banner */}
+        {/* Playful Hero Banner with Cute Growing Kid Lineup */}
         <header className="text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white px-4 py-1.5 text-sm shadow-2xs">
-            <span>🤰</span>
-            <span className="text-slate-300">→</span>
-            <span>👶</span>
-            <span className="text-slate-300">→</span>
-            <span>🧒</span>
-            <span className="text-slate-300">→</span>
-            <span>🎒</span>
-            <span className="text-slate-300">→</span>
-            <span>🎓</span>
+          <div className="mx-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-3xl border border-amber-200/80 bg-white/95 px-4 py-3 shadow-xs">
+            {GROWTH_PREVIEW.map((item, idx) => (
+              <div key={item.stage} className="flex items-center gap-1.5">
+                <div className="flex flex-col items-center">
+                  <CuteChildAvatar stage={item.stage} mood="happy" size={44} />
+                  <span className="mt-1 text-[10px] font-bold text-slate-500">{item.label}</span>
+                </div>
+                {idx < GROWTH_PREVIEW.length - 1 && (
+                  <span className="mb-3 text-xs font-bold text-slate-300">→</span>
+                )}
+              </div>
+            ))}
           </div>
           <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
             养娃到 18 岁 · 存钱大冒险
