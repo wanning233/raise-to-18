@@ -48,7 +48,7 @@ describe('turnEngine', () => {
     expect(state.cash).toBe(250000);
     expect(state.config.monthlyIncome).toBe(35000);
     expect(state.energy).toBe(64);
-    expect(state.activeTasks.length).toBeGreaterThanOrEqual(6);
+    expect(state.activeTasks.length).toBe(4);
   });
 
   it('executes tasks once per turn and rejects insufficient energy or duplicate runs', () => {

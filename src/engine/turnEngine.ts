@@ -142,11 +142,16 @@ export function generateTurnTasks(
   });
 
   const byCat = (cat: TaskCategory) => eligible.filter((t) => t.category === cat);
-  const earnPicked = pickRandomSubset(byCat('earn'), 3, rng);
-  const savePicked = pickRandomSubset(byCat('save'), 2, rng);
-  const parentPicked = pickRandomSubset(byCat('parenting'), 3, rng);
+  const earnPicked = pickRandomSubset(byCat('earn'), 1, rng);
+  const savePicked = pickRandomSubset(byCat('save'), 1, rng);
+  const restCandidates = byCat('parenting').filter((t) => t.energyCost < 0);
+  const childCandidates = byCat('parenting').filter((t) => t.energyCost >= 0);
+  const childPicked = pickRandomSubset(childCandidates, 1, rng);
+  const restPicked = pickRandomSubset(restCandidates, 1, rng);
 
-  return [...earnPicked, ...savePicked, ...parentPicked].map((t) => instantiateTask(t, config));
+  return [...earnPicked, ...savePicked, ...childPicked, ...restPicked].map((t) =>
+    instantiateTask(t, config),
+  );
 }
 
 export function createGameState(config: GameConfig, rng: Rng = defaultRng): GameState {
