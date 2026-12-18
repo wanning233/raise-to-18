@@ -16,7 +16,37 @@ export type MarketRegimeId = 'balanced' | 'equity_bull' | 'bond_bull' | 'correct
 
 export type TaskCategory = 'earn' | 'save' | 'parenting' | 'wild';
 
+export type CardRarity = 'common' | 'rare' | 'epic' | 'legendary';
+
 export type ChildTalentId = 'science' | 'art' | 'sport' | 'finance' | 'social';
+
+export interface BirthTrait {
+  id: string;
+  emoji: string;
+  name: string;
+  description: string;
+  startingTalent?: Partial<Record<ChildTalentId, number>>;
+  startingGrowthBonus?: number;
+  startingHappinessBonus?: number;
+  childRoutineDiscountRate?: number; // e.g. 0.08 means 8% cheaper routine child cost
+  luckyBonusRate?: number; // biases gamble/explore outcomes upward
+  extraEnergyRecovery?: number;
+}
+
+export interface TurnFortune {
+  id: string;
+  emoji: string;
+  name: string;
+  description: string;
+  tone: 'good' | 'wild' | 'challenge';
+  earnMultiplier?: number; // scales earn cash & salary
+  expenseMultiplier?: number; // scales routine household + child expenses
+  energyCostDelta?: number; // e.g. -3 or +2 on positive-cost cards
+  talentMultiplier?: number; // e.g. 2 for talent burst
+  bonusHappinessOnTask?: number;
+  bonusGrowthOnTask?: number;
+  luckyBoost?: boolean; // boosts gamble odds
+}
 
 export interface GambleOutcome {
   weight: number;
@@ -181,6 +211,7 @@ export interface ActiveTask {
   title: string;
   description: string;
   category: TaskCategory;
+  rarity: CardRarity;
   energyCost: number;
   cashDelta: number;
   expenseDiscountRate: number;
@@ -349,6 +380,8 @@ export interface GameState {
   growth: number; // 0..100
   happiness: number; // 0..100
   talents: Record<ChildTalentId, number>; // 0..100 per open-world talent track
+  birthTrait: BirthTrait;
+  currentFortune: TurnFortune;
   freeRerollsLeft: number;
   explorationsThisTurn: number;
   salaryMultiplier: number; // starts at 1.0, grows over turns & tasks

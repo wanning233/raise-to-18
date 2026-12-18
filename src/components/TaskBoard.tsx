@@ -7,8 +7,30 @@ import {
   MAX_EXPLORATIONS_PER_TURN,
 } from '../engine/turnEngine';
 import { useGameStore } from '../store/useGameStore';
-import type { ActiveTask } from '../types/game';
+import type { ActiveTask, CardRarity } from '../types/game';
 import { formatCNY, formatSignedCNY } from '../utils/format';
+
+const RARITY_META: Record<
+  CardRarity,
+  { label: string; pillClass: string; ringClass: string } | null
+> = {
+  common: null,
+  rare: {
+    label: '✨ 稀有',
+    pillClass: 'bg-sky-600 text-white',
+    ringClass: 'ring-1 ring-sky-300',
+  },
+  epic: {
+    label: '💎 史诗',
+    pillClass: 'bg-purple-600 text-white',
+    ringClass: 'ring-2 ring-purple-300',
+  },
+  legendary: {
+    label: '👑 传说金卡',
+    pillClass: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-xs',
+    ringClass: 'ring-2 ring-amber-400 shadow-md shadow-amber-200/70',
+  },
+};
 
 function getCardStyle(task: ActiveTask) {
   if (task.category === 'wild') {
@@ -148,6 +170,7 @@ export function TaskBoard() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {state.activeTasks.map((task) => {
             const style = getCardStyle(task);
+            const rarityMeta = RARITY_META[task.rarity ?? 'common'];
             const lackEnergy = task.energyCost > 0 && state.energy < task.energyCost;
             const lackCash = task.cashDelta < 0 && state.cash < Math.abs(task.cashDelta);
             const disabled = task.completed || lackEnergy || lackCash || state.status !== 'playing';
@@ -157,22 +180,31 @@ export function TaskBoard() {
               <div
                 key={task.templateId}
                 className={`flex flex-col justify-between rounded-2xl border-2 p-4 shadow-2xs transition ${
-                  isWild ? 'sm:col-span-2' : ''
+                  isWild && state.activeTasks.filter((t) => t.category === 'wild').length === 1
+                    ? 'sm:col-span-2'
+                    : ''
                 } ${
                   task.completed
                     ? 'border-emerald-200 bg-emerald-50/40 opacity-90'
-                    : `${style.cardBg} ${style.border}`
+                    : `${style.cardBg} ${style.border} ${rarityMeta?.ringClass ?? ''}`
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${style.badge}`}
                       >
                         <span>{style.emoji}</span>
                         {style.tag}
                       </span>
+                      {rarityMeta && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-black ${rarityMeta.pillClass}`}
+                        >
+                          {rarityMeta.label}
+                        </span>
+                      )}
                       {task.badgeText && (
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-600 shadow-2xs">
                           {task.badgeText}

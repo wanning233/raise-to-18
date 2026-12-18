@@ -2,6 +2,7 @@ import { CITIES } from '../data/cities';
 import { LIFE_EVENTS } from '../data/events';
 import { OPEN_WORLD_EXPLORATIONS } from '../data/explorations';
 import { MARKET_REGIMES } from '../data/funds';
+import { BIRTH_TRAITS, TURN_FORTUNES } from '../data/randomness';
 import {
   getScaledRoutineChildCost,
   getStageForTurn,
@@ -13,6 +14,7 @@ import { TASK_TEMPLATES } from '../data/tasks';
 import type {
   ActionResult,
   ActiveTask,
+  CardRarity,
   ChildTalentId,
   DiaryEntry,
   EndingResult,
@@ -24,6 +26,7 @@ import type {
   PendingEvent,
   TaskCategory,
   TaskTemplate,
+  TurnFortune,
   TurnSnapshot,
   TurnSummary,
 } from '../types/game';
@@ -70,26 +73,52 @@ export function computeHalfYearHouseholdCost(config: GameConfig): number {
 function applyTalentDeltas(
   current: Record<ChildTalentId, number>,
   delta?: Partial<Record<ChildTalentId, number>>,
+  multiplier = 1,
 ): Record<ChildTalentId, number> {
   if (!delta) return current;
   const next = { ...current };
   for (const key of Object.keys(delta) as ChildTalentId[]) {
     const val = delta[key];
     if (typeof val === 'number') {
-      next[key] = clamp((next[key] ?? 0) + val, 0, 100);
+      next[key] = clamp((next[key] ?? 0) + Math.round(val * multiplier), 0, 100);
     }
   }
   return next;
 }
 
-function pickWeightedOutcome(outcomes: GambleOutcome[], rng: Rng): GambleOutcome {
-  const totalWeight = outcomes.reduce((sum, o) => sum + o.weight, 0);
+function pickWeightedOutcome(
+  outcomes: GambleOutcome[],
+  rng: Rng,
+  luckyBias = false,
+): GambleOutcome {
+  // When luckyBias is active, gently tilt weight toward later (better) outcomes
+  const adjusted = outcomes.map((o, idx) => ({
+    outcome: o,
+    weight: luckyBias ? o.weight * (1 + idx * 0.35) : o.weight,
+  }));
+  const totalWeight = adjusted.reduce((sum, item) => sum + item.weight, 0);
   let roll = rng.next() * totalWeight;
-  for (const outcome of outcomes) {
-    roll -= outcome.weight;
-    if (roll <= 0) return outcome;
+  for (const item of adjusted) {
+    roll -= item.weight;
+    if (roll <= 0) return item.outcome;
   }
   return outcomes[outcomes.length - 1];
+}
+
+function pickTurnFortune(rng: Rng, previousId?: string): TurnFortune {
+  const pool = TURN_FORTUNES.filter((f) => f.id !== previousId);
+  return pool[Math.floor(rng.next() * pool.length)] ?? TURN_FORTUNES[0];
+}
+
+function rollCardRarity(rng: Rng, luckyBias = false): CardRarity {
+  const roll = rng.next();
+  const legendaryCutoff = luckyBias ? 0.06 : 0.03;
+  const epicCutoff = luckyBias ? 0.18 : 0.12;
+  const rareCutoff = luckyBias ? 0.44 : 0.34;
+  if (roll < legendaryCutoff) return 'legendary';
+  if (roll < epicCutoff) return 'epic';
+  if (roll < rareCutoff) return 'rare';
+  return 'common';
 }
 
 function makeSnapshot(state: GameState, turnOverride?: number): TurnSnapshot {
@@ -129,23 +158,67 @@ function scaleAmount(
   return base;
 }
 
-function instantiateTask(template: TaskTemplate, config: GameConfig): ActiveTask {
+function instantiateTask(
+  template: TaskTemplate,
+  config: GameConfig,
+  fortune: TurnFortune,
+  rng: Rng,
+  luckyBias = false,
+): ActiveTask {
+  const rarity = rollCardRarity(rng, luckyBias);
+  const rarityMult =
+    rarity === 'legendary' ? 1.9 : rarity === 'epic' ? 1.5 : rarity === 'rare' ? 1.25 : 1.0;
+
+  let cashDelta = scaleAmount(
+    template.baseCashDelta,
+    config,
+    template.scaleWithCityCost,
+    template.scaleWithIncome,
+  );
+
+  // Add subtle natural ±10% randomness + rarity & fortune earn bonus on positive cash cards
+  if (cashDelta > 0) {
+    const variance = 0.9 + rng.next() * 0.2;
+    const fortuneEarn = template.category === 'earn' ? (fortune.earnMultiplier ?? 1) : 1;
+    cashDelta = roundToHundred(cashDelta * variance * rarityMult * fortuneEarn);
+  } else if (cashDelta < 0 && (rarity === 'epic' || rarity === 'legendary')) {
+    // High-rarity spend cards get a discount!
+    cashDelta = -Math.max(100, roundToHundred(Math.abs(cashDelta) * (rarity === 'legendary' ? 0.7 : 0.85)));
+  }
+
+  let energyCost = template.energyCost;
+  if (energyCost > 0) {
+    const rarityEnergyReduction = rarity === 'legendary' ? 4 : rarity === 'epic' ? 2 : 0;
+    energyCost = Math.max(2, energyCost + (fortune.energyCostDelta ?? 0) - rarityEnergyReduction);
+  } else if (energyCost < 0) {
+    // Rest cards recover even more energy at higher rarity!
+    energyCost = -Math.round(Math.abs(energyCost) * rarityMult);
+  }
+
+  const growthDelta =
+    template.growthDelta > 0 ? Math.round(template.growthDelta * rarityMult) : template.growthDelta;
+  const happinessDelta =
+    template.happinessDelta > 0
+      ? Math.round(template.happinessDelta * rarityMult)
+      : template.happinessDelta;
+
+  const expenseDiscountRate =
+    template.expenseDiscountRate && template.expenseDiscountRate > 0
+      ? Number(Math.min(0.32, template.expenseDiscountRate * (rarity === 'legendary' ? 1.4 : rarity === 'epic' ? 1.2 : 1)).toFixed(2))
+      : 0;
+
   return {
     templateId: template.id,
     title: template.title,
     description: template.description,
     category: template.category,
-    energyCost: template.energyCost,
-    cashDelta: scaleAmount(
-      template.baseCashDelta,
-      config,
-      template.scaleWithCityCost,
-      template.scaleWithIncome,
-    ),
-    expenseDiscountRate: template.expenseDiscountRate ?? 0,
+    rarity,
+    energyCost,
+    cashDelta,
+    expenseDiscountRate,
     permanentSalaryBoostRate: template.permanentSalaryBoostRate ?? 0,
-    growthDelta: template.growthDelta,
-    happinessDelta: template.happinessDelta,
+    growthDelta,
+    happinessDelta,
     talentDelta: template.talentDelta,
     gambleOutcomes: template.gambleOutcomes,
     completed: false,
@@ -169,6 +242,8 @@ export function generateTurnTasks(
   usedOneTimeTaskIds: string[],
   rng: Rng = defaultRng,
   excludeIds: string[] = [],
+  fortune: TurnFortune = TURN_FORTUNES[TURN_FORTUNES.length - 1],
+  luckyBias = false,
 ): ActiveTask[] {
   const stage = getStageForTurn(turn);
   const eligible = TASK_TEMPLATES.filter((t) => {
@@ -184,10 +259,12 @@ export function generateTurnTasks(
   const childCandidates = byCat('parenting').filter((t) => t.energyCost >= 0);
   const childPicked = pickRandomSubset(childCandidates, 1, rng);
   const restPicked = pickRandomSubset(restCandidates, 1, rng);
-  const wildPicked = pickRandomSubset(byCat('wild'), 1, rng);
+  // 35% chance to deal 2 wild surprise cards in one turn!
+  const wildCount = rng.next() < 0.35 ? 2 : 1;
+  const wildPicked = pickRandomSubset(byCat('wild'), wildCount, rng);
 
   return [...wildPicked, ...earnPicked, ...savePicked, ...childPicked, ...restPicked].map((t) =>
-    instantiateTask(t, config),
+    instantiateTask(t, config, fortune, rng, luckyBias),
   );
 }
 
@@ -206,7 +283,11 @@ export function createGameState(config: GameConfig, rng: Rng = defaultRng): Game
   const market = createInitialMarketState();
   const holdings = createInitialHoldings();
   const stages = createInitialStageProgress(sanitizedConfig.cityTier);
-  const activeTasks = generateTurnTasks(1, sanitizedConfig, [], rng);
+  const birthTrait = BIRTH_TRAITS[Math.floor(rng.next() * BIRTH_TRAITS.length)] ?? BIRTH_TRAITS[0];
+  const currentFortune = pickTurnFortune(rng);
+  const luckyBias = Boolean(birthTrait.luckyBonusRate || currentFortune.luckyBoost);
+  const activeTasks = generateTurnTasks(1, sanitizedConfig, [], rng, [], currentFortune, luckyBias);
+  const initialTalents = applyTalentDeltas(createInitialTalents(), birthTrait.startingTalent);
 
   const baseState: GameState = {
     version: SAVE_SCHEMA_VERSION,
@@ -217,10 +298,12 @@ export function createGameState(config: GameConfig, rng: Rng = defaultRng): Game
     status: 'playing',
     cash: sanitizedConfig.initialCash,
     debt: 0,
-    energy: sanitizedConfig.baseEnergyRecovery,
-    growth: 55,
-    happiness: 65,
-    talents: createInitialTalents(),
+    energy: clamp(sanitizedConfig.baseEnergyRecovery + (birthTrait.extraEnergyRecovery ?? 0), 30, 100),
+    growth: clamp(55 + (birthTrait.startingGrowthBonus ?? 0), 0, 100),
+    happiness: clamp(65 + (birthTrait.startingHappinessBonus ?? 0), 0, 100),
+    talents: initialTalents,
+    birthTrait,
+    currentFortune,
     freeRerollsLeft: 1,
     explorationsThisTurn: 0,
     salaryMultiplier: 1.0,
@@ -249,10 +332,10 @@ export function createGameState(config: GameConfig, rng: Rng = defaultRng): Game
       {
         turn: 1,
         ageLabel: '孕早期',
-        title: `迎接「${sanitizedConfig.childName}」的新旅程开始`,
-        detail: `安家${CITIES[sanitizedConfig.cityTier].name}，带着 ¥${Math.round(
+        title: `迎接「${sanitizedConfig.childName}」· 天生特质【${birthTrait.emoji} ${birthTrait.name}】`,
+        detail: `${birthTrait.description} 安家${CITIES[sanitizedConfig.cityTier].name}，带着 ¥${Math.round(
           sanitizedConfig.initialCash,
-        ).toLocaleString('zh-CN')} 初始存款，开启 18 年养育与开放探索之旅。`,
+        ).toLocaleString('zh-CN')} 初始存款出发！`,
         kind: 'stage',
       },
     ],
@@ -293,27 +376,34 @@ export function executeTaskAction(
 
   let extraCash = 0;
   let extraEnergy = 0;
-  let extraGrowth = 0;
-  let extraHappiness = 0;
+  let extraGrowth = state.currentFortune.bonusGrowthOnTask ?? 0;
+  let extraHappiness = state.currentFortune.bonusHappinessOnTask ?? 0;
   let extraSalaryBoost = 0;
   let outcomeText: string | undefined;
-  let nextTalents = applyTalentDeltas(state.talents, task.talentDelta);
+  const talentMult = state.currentFortune.talentMultiplier ?? 1;
+  const luckyBias = Boolean(state.birthTrait.luckyBonusRate || state.currentFortune.luckyBoost);
+  let nextTalents = applyTalentDeltas(state.talents, task.talentDelta, talentMult);
   const diary = [...state.diary];
 
   if (task.gambleOutcomes && task.gambleOutcomes.length > 0) {
-    const rolled = pickWeightedOutcome(task.gambleOutcomes, rng);
-    extraCash = rolled.cashDelta;
+    const rolled = pickWeightedOutcome(task.gambleOutcomes, rng, luckyBias);
+    const rarityCashBoost =
+      task.rarity === 'legendary' ? 1.5 : task.rarity === 'epic' ? 1.25 : 1;
+    extraCash = rolled.cashDelta > 0 ? roundToHundred(rolled.cashDelta * rarityCashBoost) : rolled.cashDelta;
     extraEnergy = rolled.energyDelta ?? 0;
-    extraGrowth = rolled.growthDelta ?? 0;
-    extraHappiness = rolled.happinessDelta ?? 0;
+    extraGrowth += rolled.growthDelta ?? 0;
+    extraHappiness += rolled.happinessDelta ?? 0;
     extraSalaryBoost = rolled.permanentSalaryBoostRate ?? 0;
-    nextTalents = applyTalentDeltas(nextTalents, rolled.talentDelta);
-    outcomeText = rolled.label;
+    nextTalents = applyTalentDeltas(nextTalents, rolled.talentDelta, talentMult);
+    outcomeText =
+      rarityCashBoost > 1 && rolled.cashDelta > 0
+        ? `${rolled.label}（高稀有度卡追加暴击！实得 ¥${extraCash.toLocaleString('zh-CN')}）`
+        : rolled.label;
     diary.unshift({
       turn: state.turn,
       ageLabel: formatTurnAge(state.turn),
       title: `奇遇卡：${task.title}`,
-      detail: rolled.label,
+      detail: outcomeText,
       kind: 'event',
     });
   }
@@ -374,12 +464,15 @@ export function rerollTasksAction(state: GameState, rng: Rng = defaultRng): Acti
 
   const completedTasks = state.activeTasks.filter((t) => t.completed);
   const completedIds = completedTasks.map((t) => t.templateId);
+  const luckyBias = Boolean(state.birthTrait.luckyBonusRate || state.currentFortune.luckyBoost);
   const freshPool = generateTurnTasks(
     state.turn,
     state.config,
     state.usedOneTimeTaskIds,
     rng,
     completedIds,
+    state.currentFortune,
+    luckyBias,
   );
 
   // Replace only uncompleted categories so completed cards remain visible as done
@@ -434,28 +527,39 @@ export function exploreWorldAction(
   );
   const picked = pool[Math.floor(rng.next() * pool.length)] ?? OPEN_WORLD_EXPLORATIONS[0];
   const city = CITIES[state.config.cityTier];
+  const luckyBias = Boolean(state.birthTrait.luckyBonusRate || state.currentFortune.luckyBoost);
+  const isCrit = rng.next() < (luckyBias ? 0.28 : 0.15) && picked.cashDelta >= 0;
+  const critMult = isCrit ? 2 : 1;
   const scaledCash =
-    picked.cashDelta !== 0 ? roundToHundred(picked.cashDelta * city.costMultiplier) : 0;
+    picked.cashDelta !== 0 ? roundToHundred(picked.cashDelta * city.costMultiplier * (picked.cashDelta > 0 ? critMult : 1)) : 0;
   // Never let a casual street walk push cash below 0
   const effectiveCashDelta = scaledCash < 0 ? -Math.min(state.cash, Math.abs(scaledCash)) : scaledCash;
+  const talentMult = (state.currentFortune.talentMultiplier ?? 1) * critMult;
 
   const outcome: ExplorationOutcome = {
     id: picked.id,
     emoji: picked.emoji,
-    title: picked.title,
-    story: picked.story,
+    title: isCrit ? `✨【大暴击】${picked.title}` : picked.title,
+    story: isCrit ? `${picked.story}（今天运气实在太旺，收获直接翻倍！）` : picked.story,
     cashDelta: effectiveCashDelta,
     energyDelta: picked.energyDelta,
-    growthDelta: picked.growthDelta,
-    happinessDelta: picked.happinessDelta,
-    talentDelta: picked.talentDelta,
+    growthDelta: picked.growthDelta * critMult,
+    happinessDelta: picked.happinessDelta + (isCrit ? 3 : 0),
+    talentDelta: picked.talentDelta
+      ? Object.fromEntries(
+          (Object.entries(picked.talentDelta) as Array<[ChildTalentId, number]>).map(([k, v]) => [
+            k,
+            Math.round(v * talentMult),
+          ]),
+        )
+      : undefined,
   };
 
   const nextCash = roundMoney(state.cash + effectiveCashDelta);
   const nextEnergy = clamp(state.energy - EXPLORE_ENERGY_COST + picked.energyDelta, 0, 100);
-  const nextGrowth = clamp(state.growth + picked.growthDelta, 0, 100);
-  const nextHappiness = clamp(state.happiness + picked.happinessDelta, 0, 100);
-  const nextTalents = applyTalentDeltas(state.talents, picked.talentDelta);
+  const nextGrowth = clamp(state.growth + outcome.growthDelta, 0, 100);
+  const nextHappiness = clamp(state.happiness + outcome.happinessDelta, 0, 100);
+  const nextTalents = applyTalentDeltas(state.talents, picked.talentDelta, talentMult);
 
   const diary: DiaryEntry[] = [
     {
@@ -798,10 +902,20 @@ export function resolveTurnAction(
     kind: 'event',
   });
 
-  // 2. Half-year salary & routine household + child expenses
-  const salaryEarned = computeHalfYearSalary(state.config, salaryMultiplier);
-  const rawHousehold = computeHalfYearHouseholdCost(state.config);
-  const rawChildRoutine = getScaledRoutineChildCost(currentStageDef, state.config.cityTier);
+  // 2. Half-year salary & routine household + child expenses (with fortune & birth trait)
+  const fortuneEarnMult = state.currentFortune.earnMultiplier ?? 1;
+  const fortuneExpenseMult = state.currentFortune.expenseMultiplier ?? 1;
+  const traitChildDiscount = state.birthTrait.childRoutineDiscountRate ?? 0;
+
+  const salaryEarned = roundMoney(
+    computeHalfYearSalary(state.config, salaryMultiplier) * fortuneEarnMult,
+  );
+  const rawHousehold = roundMoney(computeHalfYearHouseholdCost(state.config) * fortuneExpenseMult);
+  const rawChildRoutine = roundMoney(
+    getScaledRoutineChildCost(currentStageDef, state.config.cityTier) *
+      fortuneExpenseMult *
+      (1 - traitChildDiscount),
+  );
   const discountRate = state.currentTurnExpenseDiscount;
   const householdExpense = roundMoney(rawHousehold * (1 - discountRate));
   const routineChildExpense = roundMoney(rawChildRoutine * (1 - discountRate));
@@ -980,14 +1094,16 @@ export function resolveTurnAction(
 
   const earlyEnergyBonus = stageSettledSummary?.earlyBonus ? 8 : 0;
   const burnoutEnergyPenalty = burnoutTriggered ? 8 : 0;
+  const traitEnergyBonus = state.birthTrait.extraEnergyRecovery ?? 0;
   const nextEnergy = clamp(
-    state.config.baseEnergyRecovery + earlyEnergyBonus - burnoutEnergyPenalty,
+    state.config.baseEnergyRecovery + traitEnergyBonus + earlyEnergyBonus - burnoutEnergyPenalty,
     30,
     100,
   );
 
   // 8. Check bankruptcy or age-18 completion
   const nextTurn = turn + 1;
+  const nextFortune = pickTurnFortune(rng, state.currentFortune.id);
   const seenEventIds = [...state.seenEventIds, event.eventId];
   const provisionalState: GameState = {
     ...state,
@@ -999,6 +1115,7 @@ export function resolveTurnAction(
     growth,
     happiness,
     talents,
+    currentFortune: nextFortune,
     freeRerollsLeft: 1,
     explorationsThisTurn: 0,
     salaryMultiplier,
@@ -1084,11 +1201,15 @@ export function resolveTurnAction(
     provisionalState.ending = evaluateCompletedEnding(provisionalState);
     provisionalState.activeTasks = [];
   } else {
+    const nextLuckyBias = Boolean(state.birthTrait.luckyBonusRate || nextFortune.luckyBoost);
     provisionalState.activeTasks = generateTurnTasks(
       nextTurn,
       provisionalState.config,
       provisionalState.usedOneTimeTaskIds,
       rng,
+      [],
+      nextFortune,
+      nextLuckyBias,
     );
   }
 

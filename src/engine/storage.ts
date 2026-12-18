@@ -1,4 +1,5 @@
 import { CITIES } from '../data/cities';
+import { BIRTH_TRAITS, TURN_FORTUNES } from '../data/randomness';
 import { createInitialTalents } from '../data/talents';
 import type { GameState, SaveSlotMeta } from '../types/game';
 import { formatTurnAge } from '../utils/format';
@@ -11,6 +12,12 @@ function normalizeLoadedState(state: GameState): GameState {
   return {
     ...state,
     talents: { ...createInitialTalents(), ...(state.talents ?? {}) },
+    birthTrait: state.birthTrait ?? BIRTH_TRAITS[0],
+    currentFortune: state.currentFortune ?? TURN_FORTUNES[TURN_FORTUNES.length - 1],
+    activeTasks: (state.activeTasks ?? []).map((t) => ({
+      ...t,
+      rarity: t.rarity ?? 'common',
+    })),
     freeRerollsLeft: typeof state.freeRerollsLeft === 'number' ? state.freeRerollsLeft : 1,
     explorationsThisTurn:
       typeof state.explorationsThisTurn === 'number' ? state.explorationsThisTurn : 0,

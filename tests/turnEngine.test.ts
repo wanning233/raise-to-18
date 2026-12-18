@@ -49,9 +49,13 @@ describe('turnEngine', () => {
     expect(state.config.familyPreset).toBe('custom');
     expect(state.cash).toBe(250000);
     expect(state.config.monthlyIncome).toBe(35000);
-    expect(state.energy).toBe(64);
-    expect(state.activeTasks.length).toBe(5);
+    expect(state.energy).toBeGreaterThanOrEqual(64);
+    expect(state.activeTasks.length).toBeGreaterThanOrEqual(5);
+    expect(state.activeTasks.length).toBeLessThanOrEqual(6);
     expect(state.activeTasks.some((t) => t.category === 'wild')).toBe(true);
+    expect(state.birthTrait.id).toBeTruthy();
+    expect(state.currentFortune.id).toBeTruthy();
+    expect(['common', 'rare', 'epic', 'legendary']).toContain(state.activeTasks[0].rarity);
   });
 
   it('supports free reroll, paid reroll, open-world exploration, and wild gamble cards', () => {

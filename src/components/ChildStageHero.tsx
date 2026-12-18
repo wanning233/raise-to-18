@@ -145,6 +145,12 @@ export function ChildStageHero() {
               <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
                 {CITIES[state.config.cityTier].name}
               </span>
+              <span
+                title={state.birthTrait.description}
+                className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800"
+              >
+                {state.birthTrait.emoji} {state.birthTrait.name}
+              </span>
             </div>
 
             {/* Speech Bubble */}
@@ -166,6 +172,25 @@ export function ChildStageHero() {
               style={{ width: `${progressPct}%` }}
             />
           </div>
+        </div>
+      </div>
+
+      {/* Turn Fortune / Random World Weather Banner */}
+      <div
+        className={`mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs ${
+          state.currentFortune.tone === 'challenge'
+            ? 'border-amber-300 bg-amber-50/90 text-amber-900'
+            : state.currentFortune.tone === 'wild'
+              ? 'border-fuchsia-200 bg-fuchsia-50/80 text-fuchsia-900'
+              : 'border-emerald-200 bg-emerald-50/80 text-emerald-900'
+        }`}
+      >
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm">{state.currentFortune.emoji}</span>
+          <strong className="font-extrabold">
+            本半年运势 · {state.currentFortune.name}：
+          </strong>
+          <span>{state.currentFortune.description}</span>
         </div>
       </div>
 
